@@ -4,7 +4,6 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Search, X } from "lucide-react";
 import debounce from "lodash/debounce";
 import { generateEmbedding } from "@/utils/embeddings";
-import { useSearchParams } from "next/navigation";
 
 type SearchBoxProps = {
   initialValue?: string;
@@ -55,15 +54,15 @@ export function SearchBox({
   viewMode,
   isMobileView,
 }: SearchBoxProps) {
-  // Hooks
-  const searchParams = useSearchParams();
-
   // State
   const [value, setValue] = useState(initialValue);
   const [isPending, setIsPending] = useState(false);
 
   // Refs
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const revision = useRef(0);
+  const submittedQuery = useRef<string | null>(null);
 
   // Book and people searches return IDs from different catalogs.
   const cacheKey = (query: string) => `booklist:search:${viewMode}:${query}`;
@@ -88,7 +87,9 @@ export function SearchBox({
   // Combined debounced search and URL update
   const debouncedSearchAndUpdate = useMemo(
     () =>
-      debounce(async (searchValue: string) => {
+      debounce(async (searchValue: string, request: number) => {
+        if (request !== revision.current) return;
+        submittedQuery.current = searchValue;
         // Update URL
         const current = new URLSearchParams(window.location.search);
         if (searchValue.trim()) {
@@ -102,6 +103,7 @@ export function SearchBox({
         const cachedResults = getFromCache(searchValue);
         if (searchValue.trim() && cachedResults) {
           onSearchResults(cachedResults);
+          setIsSearching(false);
           setIsPending(false);
           return;
         }
@@ -111,6 +113,7 @@ export function SearchBox({
           setIsSearching(true);
           try {
             const embedding = await generateEmbedding(searchValue);
+            if (request !== revision.current) return;
             const response = await fetch("/booklist/api/search", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -122,15 +125,19 @@ export function SearchBox({
             });
             if (!response.ok) throw new Error("Search failed");
             const results: Array<{ id: string }> = await response.json();
+            if (request !== revision.current) return;
             const resultSet = new Set(results.map(item => item.id));
             onSearchResults(resultSet);
             setInCache(searchValue, resultSet);
           } catch (e) {
+            if (request !== revision.current) return;
             console.error("Search error:", e);
             onSearchResults(new Set());
           } finally {
-            setIsSearching(false);
-            setIsPending(false);
+            if (request === revision.current) {
+              setIsSearching(false);
+              setIsPending(false);
+            }
           }
         } else {
           onSearchResults(new Set());
@@ -141,43 +148,44 @@ export function SearchBox({
     [viewMode, onSearchResults, setIsSearching, setIsPending]
   );
 
-  // Handle initial value
+  // Restore searches on navigation. Our own URL update already has a search in progress.
   useEffect(() => {
+    if (initialValue === submittedQuery.current) return;
+    submittedQuery.current = initialValue;
+    setValue(initialValue);
+    const request = ++revision.current;
     if (initialValue.trim()) {
-      const cachedResults = getFromCache(initialValue);
-      if (cachedResults) {
-        onSearchResults(cachedResults);
-      } else {
-        // If no cache, trigger a search
-        debouncedSearchAndUpdate(initialValue);
-      }
+      setIsPending(true);
+      debouncedSearchAndUpdate(initialValue, request);
+    } else {
+      debouncedSearchAndUpdate.cancel();
+      onSearchResults(new Set());
+      setIsSearching(false);
+      setIsPending(false);
     }
-  }, [initialValue, debouncedSearchAndUpdate, onSearchResults]);
+  }, [initialValue, debouncedSearchAndUpdate, onSearchResults, setIsSearching]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
+      revision.current++;
+      submittedQuery.current = null;
       debouncedSearchAndUpdate.cancel();
     };
   }, [debouncedSearchAndUpdate]);
 
   const handleClear = () => {
-    // Set isSearching temporarily to prevent "no results" flash
-    setIsSearching(true);
-    
+    revision.current++;
+    submittedQuery.current = "";
+    debouncedSearchAndUpdate.cancel();
     setValue("");
     onSearchResults(new Set());
+    setIsPending(false);
+    setIsSearching(false);
     inputRef.current?.focus();
 
-    // Update URL
-    const current = new URLSearchParams(searchParams.toString());
+    const current = new URLSearchParams(window.location.search);
     current.delete(`${viewMode}_search`);
     window.history.replaceState(null, "", `?${current}`);
-    
-    // Reset isSearching after URL update has time to process
-    setTimeout(() => {
-      setIsSearching(false);
-    }, 100);
   };
 
   // Animation timing constants (in milliseconds)
@@ -249,12 +257,12 @@ export function SearchBox({
             } else {
               setIsPending(false);
             }
-            debouncedSearchAndUpdate(newValue);
+            debouncedSearchAndUpdate(newValue, ++revision.current);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              debouncedSearchAndUpdate(value);
+              debouncedSearchAndUpdate(value, ++revision.current);
             }
           }}
           disabled={false}
