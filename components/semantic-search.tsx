@@ -65,10 +65,12 @@ export function SearchBox({
   // Refs
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Cache helpers
+  // Book and people searches return IDs from different catalogs.
+  const cacheKey = (query: string) => `booklist:search:${viewMode}:${query}`;
+
   const getFromCache = (query: string): Set<string> | undefined => {
     try {
-      const cached = localStorage.getItem(`search_${query}`);
+      const cached = localStorage.getItem(cacheKey(query));
       return cached ? new Set(JSON.parse(cached)) : undefined;
     } catch (e) {
       return undefined;
@@ -77,7 +79,7 @@ export function SearchBox({
 
   const setInCache = (query: string, results: Set<string>) => {
     try {
-      localStorage.setItem(`search_${query}`, JSON.stringify([...results]));
+      localStorage.setItem(cacheKey(query), JSON.stringify([...results]));
     } catch (e) {
       // Ignore storage errors
     }
