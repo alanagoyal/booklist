@@ -137,6 +137,7 @@ export default function BookDetail({
                                     {rec.source_link ? (
                                       <a
                                         href={rec.source_link}
+                                        onClick={(event) => event.stopPropagation()}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="md:hover:underline"
