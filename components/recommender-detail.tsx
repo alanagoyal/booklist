@@ -126,6 +126,7 @@ export default function RecommenderDetail({
                               {book.source_link ? (
                                 <a
                                   href={book.source_link}
+                                  onClick={(event) => event.stopPropagation()}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="text-text md:hover:underline"
