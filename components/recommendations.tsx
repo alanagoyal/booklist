@@ -5,10 +5,12 @@ import { SearchInput } from "./search-input";
 import { supabase } from "@/utils/supabase/client";
 import { FIELD_VALUES } from "@/utils/constants";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Book, FormattedRecommender } from "@/types";
-import useSWR from "swr";
-import fetcher, { fetchRecommenders } from "../utils/fetcher";
+import type { Book, Person } from "@/types";
+import useSWRImmutable from "swr/immutable";
+import fetcher from "../utils/fetcher";
 import { CardStack } from "./card-stack";
+
+type QuizBook = Pick<Book, "id" | "title" | "author">;
 
 interface SearchResult {
   id: string;
@@ -229,10 +231,10 @@ function RecommendationsContent() {
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [selectedPeopleIds, setSelectedPeopleIds] = useState<string[]>([]);
   const [selectedBookIds, setSelectedBookIds] = useState<string[]>([]);
-  const [selectedPeople, setSelectedPeople] = useState<FormattedRecommender[]>(
+  const [selectedPeople, setSelectedPeople] = useState<Person[]>(
     []
   );
-  const [selectedBooks, setSelectedBooks] = useState<Book[]>([]);
+  const [selectedBooks, setSelectedBooks] = useState<QuizBook[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendedBook[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
@@ -335,13 +337,13 @@ function RecommendationsContent() {
   }, [step, router, isInitialized]);
 
   // Only fetch data when needed
-  const { data: books } = useSWR<Book[]>(
-    step !== undefined ? "/booklist/data/books-essential.json" : null,
+  const { data: books } = useSWRImmutable<QuizBook[]>(
+    step === 4 ? "/booklist/api/quiz/books" : null,
     fetcher
   );
-  const { data: recommenders } = useSWR<FormattedRecommender[]>(
-    step !== undefined ? "/booklist/data/recommenders.json" : null,
-    fetchRecommenders
+  const { data: recommenders } = useSWRImmutable<Person[]>(
+    step === 3 ? "/booklist/api/quiz/people" : null,
+    fetcher
   );
 
   const handleGenreToggle = useCallback((genre: string) => {
@@ -399,10 +401,8 @@ function RecommendationsContent() {
 
   // Optimize search data with indexing for faster lookups
   const memoizedSearchData = useMemo(() => {
-    if (!recommenders || !books) return { people: [], books: [] };
-
     return {
-      people: recommenders.map((person: FormattedRecommender) => ({
+      people: (recommenders ?? []).map((person) => ({
         id: person.id,
         searchText: `${person.full_name} ${person.type || ""}`.toLowerCase(),
         name: `${person.full_name}${person.type ? ` (${person.type})` : ""}`,
@@ -411,7 +411,7 @@ function RecommendationsContent() {
           .split(/\s+/)
           .filter(Boolean),
       })),
-      books: books.map((book: Book) => ({
+      books: (books ?? []).map((book) => ({
         id: book.id,
         searchText: `${book.title} ${book.author}`.toLowerCase(),
         name: `${book.title} by ${book.author}`,
@@ -544,7 +544,7 @@ function RecommendationsContent() {
     }
   };
 
-  const handlePersonSelect = (person: FormattedRecommender): void => {
+  const handlePersonSelect = (person: Person): void => {
     setSelectedPeopleIds((prev) => {
       const isSelected = prev.includes(person.id);
 
@@ -571,7 +571,7 @@ function RecommendationsContent() {
     });
   };
 
-  const handleBookSelect = (book: Book): void => {
+  const handleBookSelect = (book: QuizBook): void => {
     setSelectedBookIds((prev) => {
       const isSelected = prev.includes(book.id);
 
@@ -715,7 +715,7 @@ function RecommendationsContent() {
       getSelectedIds: () => selectedPeopleIds,
       isSelected: (id: string) => selectedPeopleIds.includes(id),
       onSelect: handlePersonSelect,
-      getDisplayText: (person: FormattedRecommender) =>
+      getDisplayText: (person: Person) =>
         `${person.full_name}${person.type ? ` (${person.type})` : ""}`,
       canProceed: () => selectedPeopleIds.length > 0,
     },
@@ -729,7 +729,7 @@ function RecommendationsContent() {
       getSelectedIds: () => selectedBookIds,
       isSelected: (id: string) => selectedBookIds.includes(id),
       onSelect: handleBookSelect,
-      getDisplayText: (book: Book) => book.title,
+      getDisplayText: (book: QuizBook) => book.title,
       canProceed: () => selectedBookIds.length > 0,
       nextAction: getRecommendations,
     },
