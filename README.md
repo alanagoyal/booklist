@@ -42,7 +42,7 @@ this project is configured to be hosted at the `/booklist` path (e.g., `https://
 - `config/site.ts` has `url: "https://basecase.vc/booklist"`
 - `app/api/og/route.tsx` references `/booklist/fonts/...`
 - catalog and detail endpoints live under `/booklist/api/...`
-- the recommendation wizard still loads static files from `/booklist/data/...`
+- the recommendation quiz loads static picker data from `/booklist/api/quiz/people` and `/booklist/api/quiz/books` when the reader reaches each selection step
 
 ### if you want to host at the root path
 
