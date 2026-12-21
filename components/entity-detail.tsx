@@ -1,6 +1,7 @@
 "use client";
 
-import type { FormattedBook, FormattedRecommender } from "@/types";
+import type { PersonDetail } from "@/utils/catalog";
+import type { FormattedBook } from "@/types";
 import type { ComponentProps } from "react";
 import useSWRImmutable from "swr/immutable";
 import fetcher from "@/utils/fetcher";
@@ -9,7 +10,7 @@ import RecommenderDetail from "./recommender-detail";
 
 type Detail =
   | { type: "book"; entity: FormattedBook }
-  | { type: "person"; entity: FormattedRecommender };
+  | { type: "person"; entity: PersonDetail };
 const detailKey = (id: string) =>
   `/booklist/api/entities/${encodeURIComponent(id)}`;
 
