@@ -71,3 +71,26 @@ const backgrounds = [
 export function rowClassName(row: { _bucket: number }) {
   return `cursor-pointer ${backgrounds[row._bucket] ?? backgrounds[0]}`;
 }
+
+export function personDetail(person: FormattedRecommender) {
+  return {
+    id: person.id,
+    full_name: person.full_name,
+    description: person.description,
+    type: person.type,
+    url: person.url,
+    recommendations: person.recommendations.map(
+      ({ id, title, author, genre, source, source_link }) => ({
+        id, title, author, genre, source, source_link,
+      }),
+    ),
+    related_recommenders: person.related_recommenders.map(
+      ({ id, full_name, type, _shared_count }) => ({
+        id, full_name, type, _shared_count,
+      }),
+    ),
+    similar_recommenders: person.similar_recommenders,
+  };
+}
+
+export type PersonDetail = ReturnType<typeof personDetail>;

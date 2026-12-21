@@ -1,10 +1,10 @@
-import { FormattedRecommender } from "@/types";
+import type { PersonDetail } from "@/utils/catalog";
 import { X, BookOpen, Tag, ChevronLeft, User, Link } from "lucide-react";
 import { useState } from "react";
 import { useEntityClick } from "../utils/use-entity-click";
 
 type RecommenderDetailProps = {
-  recommender: FormattedRecommender;
+  recommender: PersonDetail;
   onClose?: () => void;
   onBackdropClick?: () => void;
   isHovered?: boolean;

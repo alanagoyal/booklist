@@ -6,7 +6,7 @@ import type {
   ExtendedBook,
   FormattedRecommender,
 } from "@/types";
-import { bookRow, personRow } from "./catalog";
+import { bookRow, personDetail, personRow } from "./catalog";
 
 // The source files are deployment snapshots. Share successful reads across
 // requests, but allow a failed read to be retried.
@@ -75,5 +75,5 @@ export async function getEntity(id: string) {
     } as const;
   }
   const person = (await getPeople()).byId.get(id);
-  return person ? ({ type: "person", entity: person } as const) : null;
+  return person ? ({ type: "person", entity: personDetail(person) } as const) : null;
 }
