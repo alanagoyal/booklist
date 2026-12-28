@@ -51,7 +51,17 @@ const getRelated = once(async () => {
       "utf8",
     ),
   );
-  return new Map(books.map((book) => [book.id, book]));
+  return new Map(books.map(({ id, related_books, similar_books }) => [
+    id,
+    {
+      related_books: (related_books ?? []).map(({ id, title, author, _shared_count }) => ({
+        id, title, author, _shared_count,
+      })),
+      similar_books: (similar_books ?? []).map(({ id, title, author, similarity }) => ({
+        id, title, author, similarity,
+      })),
+    },
+  ]));
 });
 
 export async function getCatalog(view: "books" | "people") {
