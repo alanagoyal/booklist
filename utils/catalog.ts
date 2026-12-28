@@ -1,4 +1,4 @@
-import type { EssentialBook, FormattedRecommender } from "@/types";
+import type { EssentialBook, FormattedRecommender, RelatedBook, SimilarBook } from "@/types";
 
 export type BookRow = Pick<
   EssentialBook,
@@ -94,3 +94,8 @@ export function personDetail(person: FormattedRecommender) {
 }
 
 export type PersonDetail = ReturnType<typeof personDetail>;
+
+export type BookDetailData = EssentialBook & {
+  related_books: Pick<RelatedBook, "id" | "title" | "author" | "_shared_count">[];
+  similar_books: Pick<SimilarBook, "id" | "title" | "author" | "similarity">[];
+};

@@ -1,10 +1,10 @@
 import { X, BookOpen, Tag, ChevronLeft, User, Link } from "lucide-react";
-import { FormattedBook } from "@/types";
+import type { BookDetailData } from "@/utils/catalog";
 import { useCallback, useState } from "react";
 import { useEntityClick } from "../utils/use-entity-click";
 
 type BookDetailProps = {
-  book: FormattedBook;
+  book: BookDetailData;
   onClose?: () => void;
   onBackdropClick?: () => void;
   isHovered?: boolean;
