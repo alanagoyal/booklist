@@ -4,7 +4,15 @@ import { useCallback, useState } from "react";
 import { useEntityClick } from "../utils/use-entity-click";
 
 type BookDetailProps = {
-  book: BookDetailData;
+  book: Partial<Omit<BookDetailData, "recommendations">> & {
+    title: string;
+    recommendations?: {
+      recommender: { id: string; full_name: string; type?: string } | null;
+      source?: string | null;
+      source_link?: string | null;
+    }[];
+  };
+  children?: React.ReactNode;
   onClose?: () => void;
   onBackdropClick?: () => void;
   isHovered?: boolean;
@@ -14,6 +22,7 @@ type BookDetailProps = {
 
 export default function BookDetail({
   book,
+  children,
   onClose,
   onBackdropClick,
   isHovered = false,
@@ -21,8 +30,8 @@ export default function BookDetail({
   isNavigating = false
 }: BookDetailProps) {
   const [showAllRecommenders, setShowAllRecommenders] = useState(false);
-  const relatedBooks = book.related_books;
-  const similarBooks = book.similar_books;
+  const relatedBooks = book.related_books ?? [];
+  const similarBooks = book.similar_books ?? [];
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) {
@@ -122,7 +131,7 @@ export default function BookDetail({
                           key={rec.recommender?.id}
                           className="flex items-start gap-3 bg-accent/50 p-2 cursor-pointer transition-colors duration-200 md:hover:bg-accent"
                           onClick={() =>
-                            handleEntityClick(rec.recommender?.id || "")
+                            rec.recommender && handleEntityClick(rec.recommender)
                           }
                         >
                           <User className="w-5 h-5 mt-0.5 text-muted-foreground shrink-0" />
@@ -173,6 +182,8 @@ export default function BookDetail({
                 </div>
               )}
 
+              {children}
+
               {/* Similar books (combined) */}
               {(relatedBooks.length > 0 || similarBooks.length > 0) && (
                 <div className="space-y-2">
@@ -213,7 +224,7 @@ export default function BookDetail({
                           key={book.id}
                           className="flex items-start gap-3 bg-accent/50 p-2 cursor-pointer transition-colors duration-200 md:hover:bg-accent"
                           onClick={() => {
-                            handleEntityClick(book.id);
+                            handleEntityClick(book);
                           }}
                         >
                           <BookOpen className="w-5 h-5 mt-0.5 text-muted-foreground shrink-0" />

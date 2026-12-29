@@ -333,16 +333,16 @@ function RecommendationsContent() {
     if (!isInitialized || step === undefined) return;
     const params = new URLSearchParams(window.location.search);
     params.set("step", step.toString());
-    router.replace(`?${params.toString()}`);
-  }, [step, router, isInitialized]);
+    window.history.replaceState(null, "", `?${params}`);
+  }, [step, isInitialized]);
 
-  // Only fetch data when needed
+  // Warm each picker one step before it opens.
   const { data: books } = useSWRImmutable<QuizBook[]>(
-    step === 4 ? "/booklist/api/quiz/books" : null,
+    (step === 3 || step === 4) ? "/booklist/api/quiz/books" : null,
     fetcher
   );
   const { data: recommenders } = useSWRImmutable<Person[]>(
-    step === 3 ? "/booklist/api/quiz/people" : null,
+    (step === 2 || step === 3) ? "/booklist/api/quiz/people" : null,
     fetcher
   );
 
@@ -426,7 +426,6 @@ function RecommendationsContent() {
   // Optimized search with better performance
   const handleSearch = useCallback(
     (query: string) => {
-      setSearchQuery(query);
       setIsSearching(true);
       setSelectedIndex(-1);
 
@@ -499,10 +498,8 @@ function RecommendationsContent() {
     [step, memoizedSearchData, memoizedGridIds]
   );
 
-  // Increase debounce time to reduce search frequency
   useEffect(() => {
-    const timer = setTimeout(() => handleSearch(searchQuery), 300);
-    return () => clearTimeout(timer);
+    handleSearch(searchQuery);
   }, [searchQuery, handleSearch]);
 
   const handleSearchResultSelect = (result: SearchResult) => {
@@ -781,7 +778,7 @@ function RecommendationsContent() {
               searchResults={searchResults}
               isSearching={isSearching}
               selectedIndex={selectedIndex}
-              onSearch={handleSearch}
+              onSearch={setSearchQuery}
               onSearchClear={() => {
                 setSearchQuery("");
                 setSearchResults([]);

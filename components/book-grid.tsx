@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useMemo, memo } from "react";
-import { openEntity } from "../utils/use-entity-click";
+import { Fragment, useMemo, memo } from "react";
+import { useEntityClick } from "../utils/use-entity-click";
 import { DataGrid } from "@/components/grid";
 import { BookRow, rowClassName } from "@/utils/catalog";
 import { truncateText } from "@/utils/text";
@@ -28,6 +28,7 @@ function RecommenderCell({
   original: BookRow;
 }) {
 
+  const openPerson = useEntityClick();
   const firstRecommender = original.recommendations?.[0];
   const moreCount =
     (original.recommendations?.length ?? 0) > 1
@@ -43,7 +44,7 @@ function RecommenderCell({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                openEntity(firstRecommender.id);
+                openPerson(firstRecommender);
               }}
               className="text-text md:hover:text-muted-foreground md:hover:underline transition-colors duration-200 text-left w-full whitespace-pre-line"
             >
@@ -97,11 +98,7 @@ interface BookGridProps {
 }
 
 function BookGrid({ data }: BookGridProps) {
-  // Row click handler
-  const handleRowClick = useCallback(
-    (book: BookRow) => openEntity(book.id || book.title),
-    []
-  );
+  const handleRowClick = useEntityClick();
 
   // Columns
   const columns = useMemo(() => [

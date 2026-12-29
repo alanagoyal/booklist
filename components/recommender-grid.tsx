@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, memo } from "react";
-import { openEntity } from "../utils/use-entity-click";
+import { useMemo, memo } from "react";
+import { useEntityClick } from "../utils/use-entity-click";
 import { DataGrid } from "@/components/grid";
 import { PersonRow, rowClassName } from "@/utils/catalog";
 import { truncateText } from "@/utils/text";
@@ -19,6 +19,7 @@ function RecommendationCell({
   original: PersonRow;
 }) {
 
+  const openBook = useEntityClick();
   const firstBook = original.recommendations[0];
   const moreCount =
     original.recommendations.length > 1
@@ -34,7 +35,7 @@ function RecommendationCell({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                openEntity(firstBook.id);
+                openBook(firstBook);
               }}
               className="text-text md:hover:text-muted-foreground md:hover:underline transition-colors duration-200 text-left w-full whitespace-pre-line"
             >
@@ -63,10 +64,7 @@ function RecommenderGrid({
   data,
 }: RecommenderGridProps) {
   // Row click handler
-  const handleRowClick = useCallback(
-    (recommender: PersonRow) => openEntity(recommender.id),
-    []
-  );
+  const handleRowClick = useEntityClick();
 
   // Columns
   const columns = useMemo(() => [

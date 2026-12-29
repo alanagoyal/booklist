@@ -5,13 +5,25 @@ import type { Catalog } from "@/utils/catalog";
 import { CatalogView } from "./catalog-view";
 import { EntityDetail, EntityTitle } from "./entity-detail";
 import { useSearchParams } from "next/navigation";
-import { useDetailViewClick } from "@/utils/use-entity-click";
+import {
+  EntityClickContext,
+  openEntity,
+  useDetailViewClick,
+  type EntityPreview,
+  type ViewHistoryItem,
+} from "@/utils/use-entity-click";
 
 export function BookList({ initialCatalog }: { initialCatalog: Catalog }) {
   const searchParams = useSearchParams();
-  const [viewHistory, setViewHistory] = useState<
-    Array<{ id: string; actualId: string }>
-  >([]);
+  const [viewHistory, setViewHistory] = useState<ViewHistoryItem[]>([]);
+  const handleEntityClick = useCallback((preview: EntityPreview) => {
+    // Render in this click, without waiting for Next to publish the new URL.
+    const item = openEntity(preview);
+    if (!preview.recommendations) {
+      item.preview = initialCatalog.rows.find(row => row.id === item.actualId) ?? preview;
+    }
+    setViewHistory(prev => [...prev, item]);
+  }, [initialCatalog]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
@@ -48,7 +60,8 @@ export function BookList({ initialCatalog }: { initialCatalog: Catalog }) {
           ...prev,
           {
             id: searchParams.get("key")!, // Keep full viewId with timestamp in history
-            actualId, // Store the real ID separately
+            actualId,
+            preview: initialCatalog.rows.find(row => row.id === actualId),
           },
         ];
       });
@@ -56,7 +69,7 @@ export function BookList({ initialCatalog }: { initialCatalog: Catalog }) {
       // Clear history when key param is removed
       setViewHistory([]);
     }
-  }, [searchParams]);
+  }, [searchParams, initialCatalog]);
 
   // Handle closing the detail view
   const handleClose = useCallback(() => {
@@ -169,7 +182,7 @@ export function BookList({ initialCatalog }: { initialCatalog: Catalog }) {
     }).filter(item => item.shouldShow);
   }, [viewHistory, tabConfig]);
 
-  return (
+  const content = (
     <div ref={containerRef} className="h-full flex flex-col relative">
       <div className="flex-1 overflow-hidden">
         <CatalogView initialCatalog={initialCatalog} />
@@ -191,6 +204,7 @@ export function BookList({ initialCatalog }: { initialCatalog: Catalog }) {
           >
             <EntityDetail
               id={view.actualId}
+              preview={view.preview}
               onClose={isLast ? handleClose : () => {}}
               onBackdropClick={isLast ? handleCloseAll : () => {}}
               isHovered={isHovered}
@@ -227,10 +241,20 @@ export function BookList({ initialCatalog }: { initialCatalog: Catalog }) {
             onMouseEnter={() => setHoveredTabId(view.id)}
             onMouseLeave={() => setHoveredTabId(null)}
           >
-            <EntityTitle id={view.actualId} />
+            {view.preview ? (
+              "title" in view.preview ? view.preview.title : view.preview.full_name
+            ) : (
+              <EntityTitle id={view.actualId} />
+            )}
           </button>
         );
       })}
     </div>
+  );
+
+  return (
+    <EntityClickContext.Provider value={handleEntityClick}>
+      {content}
+    </EntityClickContext.Provider>
   );
 }
