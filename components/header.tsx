@@ -169,7 +169,6 @@ function HeaderContent() {
           <button
             onClick={(e) => {
               e.stopPropagation();
-              if (!isMenuOpen) setIntent(view === "people" ? "books" : "people");
               setIsMenuOpen(!isMenuOpen);
             }}
             className="h-10 w-10 flex items-center justify-center text-text"

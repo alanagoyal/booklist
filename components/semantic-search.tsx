@@ -144,7 +144,7 @@ export function SearchBox({
           setIsSearching(false);
           setIsPending(false);
         }
-      }, 300),
+      }, 500),
     [viewMode, onSearchResults, setIsSearching, setIsPending]
   );
 

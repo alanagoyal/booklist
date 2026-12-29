@@ -323,6 +323,27 @@ const people = JSON.parse(fs.readFileSync("public/data/recommenders.json"));
         await instant.close();
       }
     }
+    const mobile = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+    });
+    let peopleRequests = 0;
+    mobile.on("request", request => {
+      if (request.url().includes("/api/catalog/people")) peopleRequests++;
+    });
+    await mobile.goto(base);
+    await mobile.getByText(`${books.length} books`, { exact: true }).waitFor();
+    await mobile.getByRole("button", { name: "Menu" }).tap();
+    const peopleLink = mobile.getByRole("link", { name: "People", exact: true });
+    await peopleLink.waitFor();
+    await mobile.waitForLoadState("networkidle");
+    assert.equal(peopleRequests, 0, "Opening the menu must not fetch People");
+    await peopleLink.tap();
+    await mobile.locator('[data-dropdown="full_name"]').waitFor();
+    assert.equal(peopleRequests, 1);
+    await mobile.close();
+    console.log("PASS mobile catalog loads only after selection");
+
     const search = await browser.newPage();
     let embeddings = 0;
     await search.route("**/api/embed", route => {
@@ -334,8 +355,13 @@ const people = JSON.parse(fs.readFileSync("public/data/recommenders.json"));
     await search.goto(base);
     await search.getByText(`${books.length} books`, { exact: true }).waitFor();
     const input = search.getByRole("textbox");
+    await input.fill("example");
+    await search.waitForTimeout(375);
+    assert.equal(embeddings, 0, "Typing waits for the 500 ms debounce");
     await input.fill("example query");
+    const submitted = search.waitForRequest("**/api/embed", { timeout: 400 });
     await input.press("Enter");
+    await submitted;
     await search.locator('[data-row-count="1"]').waitFor();
     await input.fill("");
     await search.locator(`[data-row-count="${books.length}"]`).waitFor();
