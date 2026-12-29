@@ -47,6 +47,26 @@ const peoplePlaceholdersMobile = [
   "A technical entrepreneur",
 ];
 
+// Book and people searches return IDs from different catalogs.
+const cacheKey = (viewMode: string, query: string) => `booklist:search:${viewMode}:${query}`;
+
+const getFromCache = (viewMode: string, query: string): Set<string> | undefined => {
+  try {
+    const cached = localStorage.getItem(cacheKey(viewMode, query));
+    return cached ? new Set(JSON.parse(cached)) : undefined;
+  } catch (e) {
+    return undefined;
+  }
+};
+
+const setInCache = (viewMode: string, query: string, results: Set<string>) => {
+  try {
+    localStorage.setItem(cacheKey(viewMode, query), JSON.stringify([...results]));
+  } catch (e) {
+    // Ignore storage errors
+  }
+};
+
 export function SearchBox({
   initialValue = "",
   onSearchResults,
@@ -64,26 +84,6 @@ export function SearchBox({
   const revision = useRef(0);
   const submittedQuery = useRef<string | null>(null);
 
-  // Book and people searches return IDs from different catalogs.
-  const cacheKey = (query: string) => `booklist:search:${viewMode}:${query}`;
-
-  const getFromCache = (query: string): Set<string> | undefined => {
-    try {
-      const cached = localStorage.getItem(cacheKey(query));
-      return cached ? new Set(JSON.parse(cached)) : undefined;
-    } catch (e) {
-      return undefined;
-    }
-  };
-
-  const setInCache = (query: string, results: Set<string>) => {
-    try {
-      localStorage.setItem(cacheKey(query), JSON.stringify([...results]));
-    } catch (e) {
-      // Ignore storage errors
-    }
-  };
-
   // Combined debounced search and URL update
   const debouncedSearchAndUpdate = useMemo(
     () =>
@@ -100,7 +100,7 @@ export function SearchBox({
         window.history.replaceState({}, "", `?${current.toString()}`);
 
         // Check cache first
-        const cachedResults = getFromCache(searchValue);
+        const cachedResults = getFromCache(viewMode, searchValue);
         if (searchValue.trim() && cachedResults) {
           onSearchResults(cachedResults);
           setIsSearching(false);
@@ -128,7 +128,7 @@ export function SearchBox({
             if (request !== revision.current) return;
             const resultSet = new Set(results.map(item => item.id));
             onSearchResults(resultSet);
-            setInCache(searchValue, resultSet);
+            setInCache(viewMode, searchValue, resultSet);
           } catch (e) {
             if (request !== revision.current) return;
             console.error("Search error:", e);
@@ -144,7 +144,7 @@ export function SearchBox({
           setIsSearching(false);
           setIsPending(false);
         }
-      }, 500),
+      }, 300),
     [viewMode, onSearchResults, setIsSearching, setIsPending]
   );
 
@@ -157,6 +157,7 @@ export function SearchBox({
     if (initialValue.trim()) {
       setIsPending(true);
       debouncedSearchAndUpdate(initialValue, request);
+      void debouncedSearchAndUpdate.flush();
     } else {
       debouncedSearchAndUpdate.cancel();
       onSearchResults(new Set());
@@ -258,11 +259,15 @@ export function SearchBox({
               setIsPending(false);
             }
             debouncedSearchAndUpdate(newValue, ++revision.current);
+            if (!newValue.trim() || getFromCache(viewMode, newValue)) {
+              void debouncedSearchAndUpdate.flush();
+            }
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               debouncedSearchAndUpdate(value, ++revision.current);
+              void debouncedSearchAndUpdate.flush();
             }
           }}
           disabled={false}

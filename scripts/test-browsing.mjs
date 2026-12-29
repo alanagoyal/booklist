@@ -276,6 +276,88 @@ const people = JSON.parse(fs.readFileSync("public/data/recommenders.json"));
       requests.filter((u) => u.includes("/api/")),
     );
     await page.close();
+    // A cold panel must be useful even if the detail endpoint hasn't responded.
+    for (const view of ["books", "people"]) {
+      const instant = await browser.newPage();
+      const isBook = view === "books";
+      const rows = isBook ? books : people;
+      let release;
+      const blocked = new Promise(resolve => { release = resolve; });
+      await instant.route("**/api/entities/*", async route => {
+        await blocked;
+        await route.continue();
+      });
+      try {
+        await instant.goto(base + "?view=" + view);
+        await instant.getByText(`${rows.length} ${view}`, { exact: true }).waitFor();
+        const row = instant.locator("[data-row-id]").first();
+        const id = await row.getAttribute("data-row-id");
+        const item = rows.find(entry => entry.id === id);
+        const name = isBook ? item.title : item.full_name;
+        const first = item.recommendations[0];
+        const linked = isBook ? first.recommender.full_name : first.title;
+        await instant.evaluate(() => {
+          document.addEventListener("click", () => {
+            performance.mark("open");
+            const observer = new MutationObserver(() => {
+              if (!document.querySelector("h1")) return;
+              performance.mark("heading");
+              observer.disconnect();
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+          }, { once: true, capture: true });
+        });
+        await row.locator(":scope > div").first().click();
+        await instant.getByRole("heading", { name, exact: true }).waitFor({ timeout: 1500 });
+        const elapsed = await instant.evaluate(() =>
+          performance.measure("panel", "open", "heading").duration);
+        assert.equal(await instant.getByText(/Loading…/).count(), 0);
+        const panel = instant.locator("div.overflow-auto").filter({ has: instant.locator("h1") });
+        if (item.description) assert.ok((await panel.textContent()).includes(item.description));
+        await panel.getByText(linked, { exact: true }).first().click();
+        await instant.getByRole("heading", { name: linked, exact: true }).waitFor({ timeout: 1500 });
+        assert.equal(await instant.getByText(/Loading…/).count(), 0);
+        console.log(`PASS ${view} heading in ${elapsed.toFixed(1)} ms and nested navigation with details blocked`);
+      } finally {
+        release();
+        await instant.close();
+      }
+    }
+    const search = await browser.newPage();
+    let embeddings = 0;
+    await search.route("**/api/embed", route => {
+      embeddings++;
+      return route.fulfill({ json: { embedding: [1] } });
+    });
+    await search.route("**/api/search", route =>
+      route.fulfill({ json: [{ id: books[0].id }] }));
+    await search.goto(base);
+    await search.getByText(`${books.length} books`, { exact: true }).waitFor();
+    const input = search.getByRole("textbox");
+    await input.fill("example query");
+    await input.press("Enter");
+    await search.locator('[data-row-count="1"]').waitFor();
+    await input.fill("");
+    await search.locator(`[data-row-count="${books.length}"]`).waitFor();
+    await input.fill("example query");
+    await search.locator('[data-row-count="1"]').waitFor();
+    assert.equal(embeddings, 1);
+    await search.close();
+    console.log("PASS semantic search submission, clearing and cache reuse");
+    const quiz = await browser.newPage();
+    const quizRequests = [];
+    quiz.on("request", request => quizRequests.push(request.url()));
+    await quiz.goto(base + "/recommendations?step=3");
+    const picker = quiz.getByPlaceholder("Search for more people...");
+    await picker.fill("Munger");
+    await quiz.locator(".max-h-60").getByText(/Charlie Munger/).first().click();
+    await quiz.getByRole("button", { name: "Next", exact: true }).click();
+    await quiz.getByPlaceholder("Search for more books...").fill("pride and prejudice");
+    await quiz.locator(".max-h-60").getByText(/Pride and Prejudice/i).first().waitFor();
+    assert.equal(quizRequests.filter(url => url.includes("/api/quiz/books")).length, 1);
+    assert.equal(new URL(quiz.url()).searchParams.get("step"), "4");
+    await quiz.close();
+    console.log("PASS quiz picker search and step navigation");
     const direct = await browser.newPage();
     await direct.goto(base + "?view=people&full_name=paul");
     await direct.getByText(new RegExp(`of ${people.length} people`)).waitFor();
@@ -319,6 +401,7 @@ const people = JSON.parse(fs.readFileSync("public/data/recommenders.json"));
     await retries
       .getByRole("button", { name: "Try again", exact: true })
       .click();
+    await retries.getByText("Couldn’t load this item.").waitFor({ state: "hidden" });
     await retries.getByRole("heading", { level: 1 }).waitFor();
     assert.equal(
       (await retries.request.get(base + "/api/entities/missing")).status(),

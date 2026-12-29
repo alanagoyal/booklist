@@ -1,6 +1,7 @@
 "use client";
 
 import type { BookDetailData, PersonDetail } from "@/utils/catalog";
+import type { EntityPreview } from "@/utils/use-entity-click";
 import type { ComponentProps } from "react";
 import useSWRImmutable from "swr/immutable";
 import fetcher from "@/utils/fetcher";
@@ -28,8 +29,12 @@ export function EntityTitle({ id }: { id: string }) {
 
 export function EntityDetail({
   id,
+  preview,
   ...props
-}: { id: string } & Omit<ComponentProps<typeof BookDetail>, "book">) {
+}: { id: string; preview?: EntityPreview } & Omit<
+  ComponentProps<typeof BookDetail>,
+  "book"
+>) {
   const { data, error, mutate } = useSWRImmutable<Detail>(
     detailKey(id),
     fetcher,
@@ -40,6 +45,36 @@ export function EntityDetail({
     ) : (
       <RecommenderDetail recommender={data.entity} {...props} />
     );
+
+  const retry = error && (
+    <div role="alert">
+      <p>Couldn’t load this item.</p>
+      <button className="underline mt-2" onClick={() => void mutate()}>
+        Try again
+      </button>
+    </div>
+  );
+
+  if (preview && "full_name" in preview)
+    return (
+      <RecommenderDetail recommender={preview} {...props}>
+        {retry}
+      </RecommenderDetail>
+    );
+
+  if (preview) {
+    const book = {
+      ...preview,
+      recommendations: preview.recommendations?.map((recommender) => ({
+        recommender,
+      })),
+    };
+    return (
+      <BookDetail book={book} {...props}>
+        {retry}
+      </BookDetail>
+    );
+  }
 
   return (
     <div
@@ -56,16 +91,7 @@ export function EntityDetail({
         >
           ×
         </button>
-        {error ? (
-          <div role="alert">
-            <p>Couldn’t load this item.</p>
-            <button className="underline mt-2" onClick={() => void mutate()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <p role="status">Loading…</p>
-        )}
+        {retry || <p role="status">Loading…</p>}
       </div>
     </div>
   );

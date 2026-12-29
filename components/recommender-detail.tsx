@@ -3,8 +3,14 @@ import { X, BookOpen, Tag, ChevronLeft, User, Link } from "lucide-react";
 import { useState } from "react";
 import { useEntityClick } from "../utils/use-entity-click";
 
+type Recommendation = PersonDetail["recommendations"][number];
+
 type RecommenderDetailProps = {
-  recommender: PersonDetail;
+  recommender: Partial<Omit<PersonDetail, "recommendations">> & {
+    full_name: string;
+    recommendations?: (Pick<Recommendation, "id" | "title"> & Partial<Recommendation>)[];
+  };
+  children?: React.ReactNode;
   onClose?: () => void;
   onBackdropClick?: () => void;
   isHovered?: boolean;
@@ -14,6 +20,7 @@ type RecommenderDetailProps = {
 
 export default function RecommenderDetail({
   recommender,
+  children,
   onClose,
   onBackdropClick,
   isHovered = false,
@@ -61,10 +68,12 @@ export default function RecommenderDetail({
                 <h1 className="text-2xl font-base text-text">
                   {recommender?.full_name}
                 </h1>
-                <p className="text-muted-foreground text-lg">
-                  {recommender?.recommendations?.length || 0} recommendation
-                  {(recommender?.recommendations?.length || 0) === 1 ? "" : "s"}
-                </p>
+                {recommender.recommendations && (
+                  <p className="text-muted-foreground text-lg">
+                    {recommender.recommendations.length} recommendation
+                    {recommender.recommendations.length === 1 ? "" : "s"}
+                  </p>
+                )}
               </div>
 
               {/* Recommender metadata */}
@@ -103,7 +112,7 @@ export default function RecommenderDetail({
                   </p>
                 </div>
               )}
-              <div className="space-y-2">
+              {recommender.recommendations && <div className="space-y-2">
                 <h2 className="text-base text-text font-bold">
                   Recommendations
                 </h2>
@@ -115,14 +124,15 @@ export default function RecommenderDetail({
                         key={book.id}
                         className="flex items-start gap-3 bg-accent/50 p-2 cursor-pointer transition-colors duration-200 md:hover:bg-accent"
                         onClick={() => {
-                          handleEntityClick(book.id);
+                          handleEntityClick(book);
                         }}
                       >
                         <BookOpen className="w-5 h-5 mt-0.5 text-muted-foreground shrink-0" />
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex items-baseline gap-2">
                             <span className="text-text">
-                              {book.title} by {book.author} (via{" "}
+                              {book.title}{book.author && ` by ${book.author}`}
+                              {book.source && <> (via{" "}
                               {book.source_link ? (
                                 <a
                                   href={book.source_link}
@@ -136,7 +146,7 @@ export default function RecommenderDetail({
                               ) : (
                                 <span>{book.source}</span>
                               )}
-                              )
+                              )</>}
                             </span>
                           </div>
                           {book.genre && (
@@ -160,10 +170,11 @@ export default function RecommenderDetail({
                       : `Show ${(recommender?.recommendations?.length || 0) - 3} more`}
                   </button>
                 )}
-              </div>
+              </div>}
+              {children}
 
               {/* Similar recommenders (combined) */}
-              {(recommender?.related_recommenders?.length > 0 || recommender?.similar_recommenders?.length > 0) && (
+              {(!!recommender.related_recommenders?.length || !!recommender.similar_recommenders?.length) && (
                 <div className="space-y-2">
                   <h2 className="text-base text-text font-bold">
                     Similar People
@@ -208,7 +219,7 @@ export default function RecommenderDetail({
                           key={person.id}
                           className="flex items-start gap-3 bg-accent/50 p-2 cursor-pointer transition-colors duration-200 md:hover:bg-accent"
                           onClick={() => {
-                            handleEntityClick(person.id);
+                            handleEntityClick(person);
                           }}
                         >
                           <User className="w-5 h-5 mt-0.5 text-muted-foreground shrink-0" />

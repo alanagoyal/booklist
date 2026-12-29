@@ -28,8 +28,8 @@ the application is built with next.js and uses supabase as its database:
 
 3. **frontend**: a react/next.js app that:
    - server-renders the first visible rows and sends the complete compact catalog for the selected view
-   - loads the other catalog through `/booklist/api/catalog/[view]` only when switching views
-   - fetches one full book or person through `/booklist/api/entities/[id]` when opening a detail panel
+   - loads the other catalog through `/booklist/api/catalog/[view]` on hover, keyboard focus, mobile menu open, or view switch
+   - opens detail panels immediately with the clicked row or link and fills in the remaining fields from `/booklist/api/entities/[id]`
    - sorts and filters locally; url updates preserve sharing and browser history without refetching the page
    - keeps scrolling in a separate virtualized row component with memoized rows and fixed heights
    - uses swr's immutable cache for catalogs and details during the session

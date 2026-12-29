@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import useSWRImmutable from "swr/immutable";
+import fetcher from "@/utils/fetcher";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation"; // Import useRouter hook
 import { ThemeToggle } from "./theme-toggle";
@@ -30,6 +32,16 @@ function HeaderContent() {
   const view = isHomePage
     ? (searchParams.get("view") as "books" | "people") || "books"
     : null;
+
+  // Start the other catalog on intent, sharing the grid's immutable cache.
+  const [initialView] = useState(view);
+  const [intent, setIntent] = useState<"books" | "people" | null>(null);
+  useSWRImmutable(
+    isHomePage && intent && intent !== initialView && intent !== view
+      ? `/booklist/api/catalog/${intent}`
+      : null,
+    fetcher,
+  );
 
   const changeView = (event: React.MouseEvent, nextView: "books" | "people", closeDetails = false) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -101,6 +113,8 @@ function HeaderContent() {
         <div className="hidden md:flex h-[48px] text-sm pt-2 space-x-3">
           <Link
             href={getViewHref("books")}
+            onMouseEnter={() => setIntent("books")}
+            onFocus={() => setIntent("books")}
             prefetch={false}
             onClick={e => changeView(e, "books")}
             className={`h-full flex items-center px-1 transition-colors duration-200 border-b-2 text-text ${
@@ -113,6 +127,8 @@ function HeaderContent() {
           </Link>
           <Link
             href={getViewHref("people")}
+            onMouseEnter={() => setIntent("people")}
+            onFocus={() => setIntent("people")}
             prefetch={false}
             onClick={e => changeView(e, "people")}
             className={`h-full flex items-center px-1 transition-colors duration-200 border-b-2 text-text ${
@@ -153,6 +169,7 @@ function HeaderContent() {
           <button
             onClick={(e) => {
               e.stopPropagation();
+              if (!isMenuOpen) setIntent(view === "people" ? "books" : "people");
               setIsMenuOpen(!isMenuOpen);
             }}
             className="h-10 w-10 flex items-center justify-center text-text"

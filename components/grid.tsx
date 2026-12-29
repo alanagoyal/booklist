@@ -47,7 +47,6 @@ export function DataGrid<T extends Record<string, any> & { id: string }>({
     String(column.field), searchParams.get(String(column.field)) || "",
   ])));
   const filters = useMemo<Record<string, string>>(() => JSON.parse(filterParams), [filterParams]);
-  const [debouncedFilters, setDebouncedFilters] = useState(filters);
 
   // Get current view and sort configs directly from URL
   const viewMode = (searchParams.get("view") as "books" | "people") || "books";
@@ -109,7 +108,7 @@ export function DataGrid<T extends Record<string, any> & { id: string }>({
     }
 
     // Then apply column filters
-    const activeFilters = Object.entries(debouncedFilters).filter(
+    const activeFilters = Object.entries(filters).filter(
       ([field, value]) => {
         // Only include filters relevant to current view
         if (field === "book_description" && viewMode !== "books") return false;
@@ -169,7 +168,7 @@ export function DataGrid<T extends Record<string, any> & { id: string }>({
     searchResults,
     hasSearchQuery,
     hasNoSearchResults,
-    debouncedFilters,
+    filters,
     viewMode,
     isSearching,
   ]);
@@ -241,15 +240,6 @@ export function DataGrid<T extends Record<string, any> & { id: string }>({
 
     return sorted;
   }, [filteredData, sortConfig.field, sortConfig.direction]);
-
-  // Fast debounce for UI responsiveness
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      setDebouncedFilters(filters);
-    }, 150); // Fast update for UI
-
-    return () => clearTimeout(timeoutId);
-  }, [filters]);
 
   // Handle filter input changes
   const handleFilterChange = useCallback(
@@ -425,7 +415,7 @@ export function DataGrid<T extends Record<string, any> & { id: string }>({
           <div className="flex items-center justify-between flex-shrink-0">
             <span className="font-base text-text">{column.header}</span>
             <div className="flex items-center gap-1">
-              {debouncedFilters[String(column.field)] && (
+              {filters[String(column.field)] && (
                 <ListFilter className="w-3 h-3 text-muted-foreground md:group-hover:hidden" />
               )}
               <div>
@@ -446,7 +436,7 @@ export function DataGrid<T extends Record<string, any> & { id: string }>({
         </div>
       );
     },
-    [sortConfig, handleDropdownClick, renderDropdownMenu, debouncedFilters]
+    [sortConfig, handleDropdownClick, renderDropdownMenu, filters]
   );
 
   // Check screen size on mount and resize
